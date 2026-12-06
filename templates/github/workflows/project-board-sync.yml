@@ -182,104 +182,147 @@ jobs:
     name: Sync issue/PR status to GitHub Project
     runs-on: ubuntu-latest
     steps:
-      - name: Check Project configuration
-        id: check
+      - name: Sync item and Status column via GraphQL
+        uses: actions/github-script@v7
         env:
           PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
-          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-          REPO_OWNER: ${{ github.repository_owner }}
-          OWNER_TYPE: ${{ github.event.repository.owner.type }}
-        run: |
-          if [ -z "$PROJECT_NUMBER" ] || [ -z "$PROJECT_TOKEN" ]; then
-            echo "Skipping Project Board Sync: set repo variable PROJECT_NUMBER and secret PROJECT_TOKEN to enable."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ "$OWNER_TYPE" = "Organization" ]; then
-            SCOPE="orgs"
-          else
-            SCOPE="users"
-          fi
-
-          echo "configured=true" >> "$GITHUB_OUTPUT"
-          echo "project_url=https://github.com/${SCOPE}/${REPO_OWNER}/projects/${PROJECT_NUMBER}" >> "$GITHUB_OUTPUT"
-
-      - name: Add issue or PR to GitHub Project
-        id: add-to-project
-        if: steps.check.outputs.configured == 'true'
-        uses: actions/add-to-project@v1.0.2
+          PROJECT_TOKEN_PRESENT: ${{ secrets.PROJECT_TOKEN != '' }}
         with:
-          project-url: ${{ steps.check.outputs.project_url }}
-          github-token: ${{ secrets.PROJECT_TOKEN }}
-
-      - name: Sync Status column from labels and event state
-        if: steps.check.outputs.configured == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
-          REPO_OWNER: ${{ github.repository_owner }}
-          ITEM_ID: ${{ steps.add-to-project.outputs.itemId }}
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_ACTION: ${{ github.event.action }}
-        run: |
-          if [ -z "$ITEM_ID" ]; then
-            echo "No Project item ID returned; skipping Status update."
-            exit 0
-          fi
-
-          TARGET_STATUS=""
-
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            PR_MERGED=$(jq -r '.pull_request.merged // false' "$GITHUB_EVENT_PATH")
-            if [ "$EVENT_ACTION" = "closed" ] && [ "$PR_MERGED" = "true" ]; then
-              TARGET_STATUS="Done"
-            elif [ "$EVENT_ACTION" = "ready_for_review" ]; then
-              TARGET_STATUS="In Review"
-            fi
-          elif [ "$EVENT_NAME" = "issues" ]; then
-            ISSUE_STATE=$(jq -r '.issue.state // "open"' "$GITHUB_EVENT_PATH")
-            LABELS=$(jq -r '[.issue.labels[].name] | join("\n")' "$GITHUB_EVENT_PATH")
-            MILESTONE=$(jq -r '.issue.milestone.title // ""' "$GITHUB_EVENT_PATH")
-
-            has_label() {
-              printf '%s\n' "$LABELS" | grep -Fxq "$1"
+          github-token: ${{ secrets.PROJECT_TOKEN || github.token }}
+          script: |
+            const projectNumberRaw = process.env.PROJECT_NUMBER;
+            const hasProjectToken = process.env.PROJECT_TOKEN_PRESENT === 'true';
+            if (!projectNumberRaw || !hasProjectToken) {
+              core.info('Skipping Project Board Sync: set repo variable PROJECT_NUMBER and secret PROJECT_TOKEN to enable.');
+              return;
             }
 
-            if [ "$ISSUE_STATE" = "closed" ]; then
-              TARGET_STATUS="Done"
-            elif has_label "blocked" || has_label "needs-owner"; then
-              TARGET_STATUS="Blocked / Needs Owner"
-            elif has_label "needs-manual-verify"; then
-              TARGET_STATUS="Manual Verify"
-            elif has_label "c-lock:claimed"; then
-              TARGET_STATUS="In Progress"
-            elif has_label "c-lock:open"; then
-              TARGET_STATUS="Ready"
-            elif [ "$(printf '%s' "$MILESTONE" | tr '[:upper:]' '[:lower:]')" = "vnext" ] || [ "$EVENT_ACTION" = "opened" ]; then
-              TARGET_STATUS="Backlog"
-            fi
-          fi
+            const projectNumber = Number(projectNumberRaw);
+            const owner = context.repo.owner;
+            const ownerType = context.payload.repository?.owner?.type === 'Organization' ? 'organization' : 'user';
+            const eventName = context.eventName;
+            const action = context.payload.action;
 
-          if [ -z "$TARGET_STATUS" ]; then
-            echo "No matching Status mapping for ${EVENT_NAME} (${EVENT_ACTION}); leaving Status unchanged."
-            exit 0
-          fi
+            const contentNodeId =
+              eventName === 'pull_request'
+                ? context.payload.pull_request?.node_id
+                : context.payload.issue?.node_id;
 
-          PROJECT_ID=$(gh project view "$PROJECT_NUMBER" --owner "$REPO_OWNER" --format json --jq '.id')
-          FIELDS_JSON=$(gh project field-list "$PROJECT_NUMBER" --owner "$REPO_OWNER" --format json)
-          STATUS_FIELD_ID=$(printf '%s' "$FIELDS_JSON" | jq -r '.fields[] | select(.name == "Status") | .id')
-          OPTION_ID=$(printf '%s' "$FIELDS_JSON" | jq -r --arg target "$TARGET_STATUS" '.fields[] | select(.name == "Status") | .options[] | select(.name == $target) | .id')
+            if (!contentNodeId) {
+              core.info(`No content node_id found for ${eventName}/${action}; skipping.`);
+              return;
+            }
 
-          if [ -z "$PROJECT_ID" ] || [ -z "$STATUS_FIELD_ID" ] || [ -z "$OPTION_ID" ]; then
-            echo "Warning: Could not resolve Project Status option '${TARGET_STATUS}' on Project #${PROJECT_NUMBER}; skipping."
-            exit 0
-          fi
+            // 1. Resolve Project ID and Status field options directly via GraphQL (avoids gh CLI "unknown owner type")
+            const projectRes = await github.graphql(`
+              query($owner: String!, $number: Int!) {
+                ${ownerType}(login: $owner) {
+                  projectV2(number: $number) {
+                    id
+                    field(name: "Status") {
+                      ... on ProjectV2SingleSelectField {
+                        id
+                        options {
+                          id
+                          name
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            `, { owner, number: projectNumber });
 
-          gh project item-edit \
-            --project-id "$PROJECT_ID" \
-            --id "$ITEM_ID" \
-            --field-id "$STATUS_FIELD_ID" \
-            --single-select-option-id "$OPTION_ID"
+            const project = projectRes?.[ownerType]?.projectV2;
+            if (!project?.id) {
+              core.setFailed(`Could not find Project #${projectNumber} under ${ownerType} '${owner}'. Check PROJECT_NUMBER and PROJECT_TOKEN scopes.`);
+              return;
+            }
 
-          echo "Updated Project #${PROJECT_NUMBER} item ${ITEM_ID} to Status '${TARGET_STATUS}'."
+            // 2. Add issue or PR to the project (idempotent: returns existing item ID if already present)
+            const addRes = await github.graphql(`
+              mutation($projectId: ID!, $contentId: ID!) {
+                addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+                  item {
+                    id
+                  }
+                }
+              }
+            `, { projectId: project.id, contentId: contentNodeId });
+
+            const itemId = addRes?.addProjectV2ItemById?.item?.id;
+            if (!itemId) {
+              core.info('No Project item ID returned; skipping Status update.');
+              return;
+            }
+
+            // 3. Determine target Status column
+            let targetStatus = null;
+            if (eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              if (action === 'closed' && pr?.merged) {
+                targetStatus = 'Done';
+              } else if ((action === 'ready_for_review' || action === 'opened' || action === 'reopened') && !pr?.draft) {
+                targetStatus = 'In Review';
+              }
+            } else if (eventName === 'issues') {
+              const issue = context.payload.issue;
+              const labels = new Set((issue?.labels || []).map((l) => (l.name || '').toLowerCase()));
+              const milestone = (issue?.milestone?.title || '').toLowerCase();
+              const hasLabel = (name) => labels.has(name.toLowerCase());
+
+              if (issue?.state === 'closed') {
+                targetStatus = 'Done';
+              } else if (hasLabel('blocked') || hasLabel('needs-owner')) {
+                targetStatus = 'Blocked / Needs Owner';
+              } else if (hasLabel('needs-manual-verify')) {
+                targetStatus = 'Manual Verify';
+              } else if (
+                hasLabel('c-lock:claimed') ||
+                hasLabel('type:megaphase') ||
+                hasLabel('type:phase')
+              ) {
+                targetStatus = 'In Progress';
+              } else if (hasLabel('c-lock:open')) {
+                targetStatus = 'Ready';
+              } else if (milestone === 'vnext' || hasLabel('vnext') || action === 'opened') {
+                targetStatus = 'Backlog';
+              }
+            }
+
+            if (!targetStatus) {
+              core.info(`No matching Status mapping for ${eventName} (${action}); leaving Status unchanged.`);
+              return;
+            }
+
+            const statusField = project.field;
+            const option = (statusField?.options || []).find(
+              (o) => o.name.trim().toLowerCase() === targetStatus.toLowerCase()
+            );
+
+            if (!statusField?.id || !option?.id) {
+              core.info(`Warning: Could not resolve Project Status option '${targetStatus}' on Project #${projectNumber}; skipping.`);
+              return;
+            }
+
+            await github.graphql(`
+              mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $projectId,
+                  itemId: $itemId,
+                  fieldId: $fieldId,
+                  value: { singleSelectOptionId: $optionId }
+                }) {
+                  projectV2Item {
+                    id
+                  }
+                }
+              }
+            `, {
+              projectId: project.id,
+              itemId,
+              fieldId: statusField.id,
+              optionId: option.id,
+            });
+
+            core.info(`Updated Project #${projectNumber} item ${itemId} to Status '${option.name}'.`);
