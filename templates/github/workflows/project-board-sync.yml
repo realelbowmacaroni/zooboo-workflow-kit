@@ -269,6 +269,7 @@ jobs:
         env:
           PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
           PROJECT_TOKEN_PRESENT: ${{ secrets.PROJECT_TOKEN != '' }}
+          AUTO_CLOSE_BRANCHES: ${{ vars.AUTO_CLOSE_BRANCHES }}
         with:
           github-token: ${{ secrets.PROJECT_TOKEN || github.token }}
           script: |
@@ -408,3 +409,107 @@ jobs:
             });
 
             core.info(`Updated Project #${projectNumber} item ${itemId} to Status '${option.name}'.`);
+
+            // 4. On PR events, also sync linked issues' Project cards (works even when default branch is main)
+            // Respects per-issue close-on:<branch> overrides so staging/main tasks never move to Done on a dev merge.
+            if (eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              const baseBranch = (pr?.base?.ref || '').toLowerCase();
+              const configuredBranches = new Set(
+                (process.env.AUTO_CLOSE_BRANCHES || '')
+                  .split(',')
+                  .map((b) => b.trim().toLowerCase())
+                  .filter(Boolean)
+              );
+
+              const body = pr?.body || '';
+              const isMerge = action === 'closed' && Boolean(pr?.merged);
+              const isReviewReady = (action === 'opened' || action === 'ready_for_review' || action === 'reopened') && !pr?.draft;
+
+              if (isMerge || isReviewReady) {
+                const regex = isMerge
+                  ? /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s*#(\d+)\b/gi
+                  : /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s*#(\d+)\b/gi;
+                const linkedNumbers = new Set();
+                let m;
+                while ((m = regex.exec(body)) !== null) {
+                  linkedNumbers.add(Number(m[1]));
+                }
+
+                for (const issueNumber of linkedNumbers) {
+                  try {
+                    const { data: linkedIssue } = await github.rest.issues.get({
+                      owner,
+                      repo: context.repo.repo,
+                      issue_number: issueNumber,
+                    });
+                    if (linkedIssue.pull_request) continue;
+
+                    const issueLabels = (linkedIssue.labels || []).map((l) =>
+                      (typeof l === 'string' ? l : l.name || '').toLowerCase()
+                    );
+                    const closeOnBranches = issueLabels
+                      .filter((n) => n.startsWith('close-on:'))
+                      .map((n) => n.slice('close-on:'.length).trim())
+                      .filter(Boolean);
+
+                    let linkedTarget = null;
+                    if (isMerge) {
+                      const canCloseHere =
+                        closeOnBranches.length > 0
+                          ? closeOnBranches.includes(baseBranch)
+                          : configuredBranches.has(baseBranch);
+                      if (canCloseHere) {
+                        linkedTarget = 'Done';
+                      } else if (issueLabels.includes('needs-manual-verify')) {
+                        linkedTarget = 'Manual Verify';
+                      } else {
+                        core.info(`Linked issue #${issueNumber} waits on close-on:${closeOnBranches.join(',') || 'default'}; keeping open on Project #${projectNumber}.`);
+                        continue;
+                      }
+                    } else if (isReviewReady && linkedIssue.state === 'open') {
+                      linkedTarget = issueLabels.includes('needs-manual-verify') ? 'Manual Verify' : 'In Review';
+                    }
+
+                    if (!linkedTarget) continue;
+
+                    const linkedOpt = (statusField?.options || []).find(
+                      (o) => o.name.trim().toLowerCase() === linkedTarget.toLowerCase()
+                    );
+                    if (!linkedOpt?.id) continue;
+
+                    const addIssueRes = await github.graphql(`
+                      mutation($projectId: ID!, $contentId: ID!) {
+                        addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+                          item { id }
+                        }
+                      }
+                    `, { projectId: project.id, contentId: linkedIssue.node_id });
+
+                    const linkedItemId = addIssueRes?.addProjectV2ItemById?.item?.id;
+                    if (!linkedItemId) continue;
+
+                    await github.graphql(`
+                      mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                        updateProjectV2ItemFieldValue(input: {
+                          projectId: $projectId,
+                          itemId: $itemId,
+                          fieldId: $fieldId,
+                          value: { singleSelectOptionId: $optionId }
+                        }) {
+                          projectV2Item { id }
+                        }
+                      }
+                    `, {
+                      projectId: project.id,
+                      itemId: linkedItemId,
+                      fieldId: statusField.id,
+                      optionId: linkedOpt.id,
+                    });
+                    core.info(`Synced linked issue #${issueNumber} on Project #${projectNumber} to '${linkedOpt.name}'.`);
+                  } catch (err) {
+                    core.info(`Could not sync linked issue #${issueNumber} on Project #${projectNumber}: ${err.message}`);
+                  }
+                }
+              }
+            }
