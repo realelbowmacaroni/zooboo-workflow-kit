@@ -18,7 +18,7 @@ c-lock: @<handle> | host: <opaque-codename> | branch: <branch-name> | started: <
 
 ## Optional Self-Lock (Multi-Agent / Multi-Host Solo Mode)
 
-When running multiple AI sessions or machines using opaque codenames (e.g., `gooboo`, `boogoo`, `zooboo77x` — never role-revealing names like `main-agent`, `laptop-agent`, or `server-agent`) as a solo developer, also record active file/module ownership in a short local table or issue comment before launching parallel workers:
+When running multiple AI sessions or machines as a solo developer (pick your own opaque codenames — e.g., `gooboo`, `boogoo` — or fall back to role-based names if you don't need hardware privacy), also record active file/module ownership in a short local table or issue comment before launching parallel workers:
 
 | Scope / Files | Owner / Session | Host | Branch | Since (UTC) |
 | :--- | :--- | :--- | :--- | :--- |

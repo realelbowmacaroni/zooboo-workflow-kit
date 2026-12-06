@@ -22,12 +22,9 @@ On each machine you personally use, create a small local config file **outside**
 }
 ```
 
-Use opaque, goofy, script-safe slugs (lowercase alphanumeric + hyphens) that reveal **nothing** about your hardware or role — **never** use role-revealing names like `main-agent`, `laptop-agent`, `server-agent`, or `server-1`:
-- `gooboo`
-- `boogoo`
-- `zooboo77x`
+Use short, script-safe slugs (lowercase alphanumeric + hyphens). **Come up with your own opaque/goofy codenames** if you don't want public comments to reveal your hardware or machine roles (e.g., `gooboo`, `boogoo`, `zooboo77x`), or fall back to simple role-based names (e.g., `main-agent`, `laptop-agent`, `server-agent`) if you don't mind exposing roles in a private repo.
 
-*(Keep which codename maps to which physical machine strictly in your private local `~/.config/agent-host.json` — never document the hardware mapping in a public repo.)*
+*(Keep which opaque codename maps to which physical machine strictly in your private local `~/.config/agent-host.json`.)*
 
 ### How It Works
 1. Before claiming an issue under [WF 2 (`c-lock`)](02-collaboration-lock.md), your agent reads `~/.config/agent-host.json` to get its local `host` slug.
