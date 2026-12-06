@@ -38,7 +38,7 @@ Point your AI coding agent (Antigravity, Claude Code, Cursor, Codex, etc.) at [`
 ## Quick Dev & Template Setup
 
 - **Core (Always On):** Workflows `00`, `01`, `05`, `06`, `08`, `10`.
-- **Optional Per-Repo:** Workflows `02` (`c-lock`), `07` (Frontend Sandbox/Greybox), `09` (Backend 3-Layer + Auth), `11` (Dev Bootstrap scripts).
+- **Optional Per-Repo:** Workflows `02` (`c-lock`), `07` (Frontend Sandbox/Greybox), `09` (Backend 3-Layer + Auth), `11` (Dev Bootstrap scripts), `12` (GitHub Projects Dashboard).
 - **Optional Per-Person (Never Forced on Teammates):** Workflows `03` (Personal Self-Lock for multi-PC or multi-agent setups) and `04` (AI Model Delegation table).
 - **Modes:** Set `mode: solo` (single developer + AI agents) or `mode: team` (multiple humans + AI agents) in `HOW-WE-WORK.md`.
 
@@ -64,6 +64,7 @@ All ready-to-copy templates live in [`templates/`](templates/).
 | [`09-backend-architecture.md`](docs/workflows/09-backend-architecture.md) | Optional (Repo) | Backend 3-layer architecture and authentication/authorization boundaries |
 | [`10-documentation.md`](docs/workflows/10-documentation.md) | **Core** | README priority order, living docs, and changelog discipline |
 | [`11-dev-bootstrap.md`](docs/workflows/11-dev-bootstrap.md) | Optional (Repo) | One-command local dev bootstrap scripts and environment hygiene |
+| [`12-github-projects.md`](docs/workflows/12-github-projects.md) | Optional (Repo) | Read-mostly GitHub Projects Kanban + 14-week Roadmap dashboard (`project-board-sync.yml`) |
 | [`templates/`](templates/) | Templates | Copy-paste templates for docs, GitHub workflows, labels, and scripts |
 
 ## License

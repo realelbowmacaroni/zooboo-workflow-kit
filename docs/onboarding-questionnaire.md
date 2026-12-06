@@ -55,6 +55,9 @@ Choose which modules apply to **everyone** working in this repository:
 - [ ] **WF 11 — Dev Bootstrap Scripts** ([doc](workflows/11-dev-bootstrap.md))
   - *Enable if:* Contributors need one-command local setup (env check, DB seed, multi-service startup).
   - *Adds:* Standardized bootstrap script templates and onboarding verification.
+- [ ] **WF 12 — GitHub Projects Dashboard** ([doc](workflows/12-github-projects.md))
+  - *Enable if:* You want a read-mostly visual Kanban board and 14-week Roadmap view synced directly from GitHub Issues, Labels, and Milestones.
+  - *Adds:* `gh project` setup guide, standard 7-column Status mapping, and optional `project-board-sync.yml` GitHub Action.
 
 ---
 
@@ -86,6 +89,6 @@ stack:
   hosting: ""
   package_manager: ""
 core_modules: [WF0, WF1, WF5, WF6, WF8, WF10]
-optional_repo_modules: [] # e.g. [WF2, WF7, WF9, WF11]
+optional_repo_modules: [] # e.g. [WF2, WF7, WF9, WF11, WF12]
 optional_personal_modules: [] # e.g. [WF3-A, WF3-B, WF4]
 ```

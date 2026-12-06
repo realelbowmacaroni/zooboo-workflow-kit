@@ -10,6 +10,7 @@ active_version: v0.1          # Active milestone (spec in docs/versions/v0.1/)
 milestone_frozen: false       # true once implementation begins (zero new features)
 weekly_cutoff: "Fri 18:00 UTC" # Quorum / silent-waiver deadline for manual-verify
 manual_verify_quorum: "1/1"   # solo: "1/1" | team: ">=50% active team or silent-waiver"
+github_project_number: null   # Optional (WF 12): GitHub Project number for Kanban/Roadmap sync
 ```
 
 ## Enabled Optional Modules
@@ -22,6 +23,7 @@ manual_verify_quorum: "1/1"   # solo: "1/1" | team: ">=50% active team or silent
 | Staging Multiplayer E2E (`manual-verify`) | `true` | Required before release tag |
 | Deadline Freeze Protocol (`T-48h/T-24h/T-2h`) | `true` | Enforced on launch/demo milestones |
 | Multi-Host Self-Lock (`LOCKS.md`) | `false` | Enable when running parallel agents across hosts |
+| WF 12 — GitHub Projects Dashboard | `false` | Optional Kanban + 14-week Roadmap view synced via `project-board-sync.yml` |
 
 ## AI Delegation Routing Table
 

@@ -1,0 +1,125 @@
+name: Project Board Sync
+
+on:
+  issues:
+    types:
+      - opened
+      - labeled
+      - unlabeled
+      - closed
+      - reopened
+  pull_request:
+    types:
+      - ready_for_review
+      - closed
+
+permissions:
+  issues: read
+  pull-requests: read
+
+jobs:
+  sync-project-board:
+    name: Sync issue/PR status to GitHub Project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Project configuration
+        id: check
+        env:
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
+        run: |
+          if [ -z "$PROJECT_NUMBER" ] || [ -z "$PROJECT_TOKEN" ]; then
+            echo "Skipping Project Board Sync: set repo variable PROJECT_NUMBER and secret PROJECT_TOKEN to enable."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$OWNER_TYPE" = "Organization" ]; then
+            SCOPE="orgs"
+          else
+            SCOPE="users"
+          fi
+
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "project_url=https://github.com/${SCOPE}/${REPO_OWNER}/projects/${PROJECT_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      - name: Add issue or PR to GitHub Project
+        id: add-to-project
+        if: steps.check.outputs.configured == 'true'
+        uses: actions/add-to-project@v1.0.2
+        with:
+          project-url: ${{ steps.check.outputs.project_url }}
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+
+      - name: Sync Status column from labels and event state
+        if: steps.check.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          ITEM_ID: ${{ steps.add-to-project.outputs.itemId }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+        run: |
+          if [ -z "$ITEM_ID" ]; then
+            echo "No Project item ID returned; skipping Status update."
+            exit 0
+          fi
+
+          TARGET_STATUS=""
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            PR_MERGED=$(jq -r '.pull_request.merged // false' "$GITHUB_EVENT_PATH")
+            if [ "$EVENT_ACTION" = "closed" ] && [ "$PR_MERGED" = "true" ]; then
+              TARGET_STATUS="Done"
+            elif [ "$EVENT_ACTION" = "ready_for_review" ]; then
+              TARGET_STATUS="In Review"
+            fi
+          elif [ "$EVENT_NAME" = "issues" ]; then
+            ISSUE_STATE=$(jq -r '.issue.state // "open"' "$GITHUB_EVENT_PATH")
+            LABELS=$(jq -r '[.issue.labels[].name] | join("\n")' "$GITHUB_EVENT_PATH")
+            MILESTONE=$(jq -r '.issue.milestone.title // ""' "$GITHUB_EVENT_PATH")
+
+            has_label() {
+              printf '%s\n' "$LABELS" | grep -Fxq "$1"
+            }
+
+            if [ "$ISSUE_STATE" = "closed" ]; then
+              TARGET_STATUS="Done"
+            elif has_label "blocked" || has_label "needs-owner"; then
+              TARGET_STATUS="Blocked / Needs Owner"
+            elif has_label "needs-manual-verify"; then
+              TARGET_STATUS="Manual Verify"
+            elif has_label "c-lock:claimed"; then
+              TARGET_STATUS="In Progress"
+            elif has_label "c-lock:open"; then
+              TARGET_STATUS="Ready"
+            elif [ "$(printf '%s' "$MILESTONE" | tr '[:upper:]' '[:lower:]')" = "vnext" ] || [ "$EVENT_ACTION" = "opened" ]; then
+              TARGET_STATUS="Backlog"
+            fi
+          fi
+
+          if [ -z "$TARGET_STATUS" ]; then
+            echo "No matching Status mapping for ${EVENT_NAME} (${EVENT_ACTION}); leaving Status unchanged."
+            exit 0
+          fi
+
+          PROJECT_ID=$(gh project view "$PROJECT_NUMBER" --owner "$REPO_OWNER" --format json --jq '.id')
+          FIELDS_JSON=$(gh project field-list "$PROJECT_NUMBER" --owner "$REPO_OWNER" --format json)
+          STATUS_FIELD_ID=$(printf '%s' "$FIELDS_JSON" | jq -r '.fields[] | select(.name == "Status") | .id')
+          OPTION_ID=$(printf '%s' "$FIELDS_JSON" | jq -r --arg target "$TARGET_STATUS" '.fields[] | select(.name == "Status") | .options[] | select(.name == $target) | .id')
+
+          if [ -z "$PROJECT_ID" ] || [ -z "$STATUS_FIELD_ID" ] || [ -z "$OPTION_ID" ]; then
+            echo "Warning: Could not resolve Project Status option '${TARGET_STATUS}' on Project #${PROJECT_NUMBER}; skipping."
+            exit 0
+          fi
+
+          gh project item-edit \
+            --project-id "$PROJECT_ID" \
+            --id "$ITEM_ID" \
+            --field-id "$STATUS_FIELD_ID" \
+            --single-select-option-id "$OPTION_ID"
+
+          echo "Updated Project #${PROJECT_NUMBER} item ${ITEM_ID} to Status '${TARGET_STATUS}'."

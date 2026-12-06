@@ -27,6 +27,7 @@ Read [`docs/onboarding-questionnaire.md`](docs/onboarding-questionnaire.md) and 
    - **WF 7:** 3-Step Frontend Sandbox / Greybox
    - **WF 9:** Backend 3-Layer + Auth
    - **WF 11:** Dev Bootstrap Scripts
+   - **WF 12:** GitHub Projects Dashboard (Kanban + 14-week Roadmap)
 4. **Optional Per-Person Modules (Opt-in Only):** Ask Yes/No for:
    - **WF 3:** Personal Self-Lock (Variation A: Multi-PC `~/.config/agent-host.json`; Variation B: Same-PC `.agent-locks/`)
    - **WF 4:** AI Model Delegation Table in `AGENTS.md`
@@ -51,6 +52,7 @@ Copy and customize templates from `templates/` into the target repository:
    - If **WF 7** selected: add the 3-step Frontend Sandbox/Greybox guide and PR checklist items.
    - If **WF 9** selected: add the Backend 3-layer & auth boundary template/checklist.
    - If **WF 11** selected: scaffold the dev bootstrap script(s) matching the user's stack.
+   - If **WF 12** selected: copy `templates/github/workflows/project-board-sync.yml` to `.github/workflows/project-board-sync.yml`, set `github_project_number` in `WORKFLOW-CONFIG.md`, and guide the user through the one-time `gh project` setup in [`docs/workflows/12-github-projects.md`](docs/workflows/12-github-projects.md).
 3. **Selected Optional Personal Modules:**
    - If **WF 3 (Variation A)** selected: guide the user to create local `~/.config/agent-host.json` with a short slug (e.g., `host-a`, `host-b`, `server-1`)—never commit this file to the repo.
    - If **WF 3 (Variation B)** selected: add `.agent-locks/` to `.gitignore`.
@@ -89,6 +91,6 @@ If the target repository already has active code, issues, or PRs:
 
 ## Reference Docs
 
-- Full workflow specifications: `docs/workflows/00-*.md` through `docs/workflows/11-*.md`
+- Full workflow specifications: `docs/workflows/00-*.md` through `docs/workflows/12-*.md`
 - Onboarding questionnaire: [`docs/onboarding-questionnaire.md`](docs/onboarding-questionnaire.md)
 - Templates directory: `templates/`
