@@ -74,7 +74,29 @@ Enable **Settings → General → Pull Requests → Automatically delete head br
 
 ---
 
-## 4. Issue Readiness Checklist
+## 4. Native GitHub Issue Status Lifecycle
+
+GitHub's native Issue Statuses track where every issue sits across its full lifecycle so work never gets stuck toggling only between `Backlog`, `Todo`, and `Done`:
+
+```text
+Backlog → Todo → In progress → In review → Done / Not planned / Duplicate
+```
+
+| Native Status | Trigger / Signal |
+| :--- | :--- |
+| **`Backlog`** | `vNext` milestone/label, `type:idea` (`idea`), `blocked`, `needs-owner`, or newly opened unlabelled issue |
+| **`Todo`** | `c-lock:open` (in active milestone, unblocked) |
+| **`In progress`** | `c-lock:claimed`, or active `type:megaphase` / `type:phase` (`megaphase` / `phase`) |
+| **`In review`** | Open non-draft PR linking the issue (`Closes #N` / `Fixes #N` / `Resolves #N` / `Refs #N`) **or** `needs-manual-verify` |
+| **`Done`** | Closed as completed |
+| **`Not planned`** | Closed as rejected / out-of-spec |
+| **`Duplicate`** | Closed as duplicate |
+
+This lifecycle is synced automatically by [`project-board-sync.yml`](../../templates/github/workflows/project-board-sync.yml) (`sync-native-issue-status` job) using the default `GITHUB_TOKEN` (`issues: write`)—no extra PAT or GitHub Project configuration required. See [WF 12](12-github-projects.md) for details.
+
+---
+
+## 5. Issue Readiness Checklist
 
 Before a `task` or `bugfix` is ready for pickup by a human or AI agent:
 - [ ] Assigned to the active Milestone (or `vNext` if `idea`).

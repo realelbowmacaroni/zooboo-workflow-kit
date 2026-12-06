@@ -10,14 +10,174 @@ on:
       - reopened
   pull_request:
     types:
+      - opened
       - ready_for_review
+      - reopened
       - closed
 
 permissions:
-  issues: read
+  issues: write
   pull-requests: read
 
 jobs:
+  sync-native-issue-status:
+    name: Sync native GitHub Issue Status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync native Issue Status via GraphQL
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const eventName = context.eventName;
+            const action = context.payload.action;
+
+            // Fetch repository native planning statuses (Backlog, Todo, In progress, In review, Done, Not planned, Duplicate)
+            let statuses = [];
+            try {
+              const res = await github.graphql(`
+                query($owner: String!, $repo: String!) {
+                  repository(owner: $owner, name: $repo) {
+                    planningStatuses(first: 20) {
+                      nodes {
+                        id
+                        name
+                      }
+                    }
+                  }
+                }
+              `, { owner, repo });
+              statuses = res?.repository?.planningStatuses?.nodes || [];
+            } catch (err) {
+              core.info(`Native GitHub Issue Statuses (planningStatuses) are not available on ${owner}/${repo}; skipping. (${err.message})`);
+              return;
+            }
+
+            if (statuses.length === 0) {
+              core.info(`No native planningStatuses configured on ${owner}/${repo}; skipping.`);
+              return;
+            }
+
+            const statusByName = new Map(
+              statuses.map((s) => [s.name.trim().toLowerCase(), s])
+            );
+
+            async function setIssueStatus(issueNodeId, issueNumber, targetName) {
+              const target = statusByName.get(targetName.toLowerCase());
+              if (!target) {
+                core.info(`Native status '${targetName}' not found on ${owner}/${repo}; leaving issue #${issueNumber} unchanged.`);
+                return;
+              }
+              await github.graphql(`
+                mutation($issueNodeId: ID!, $statusId: ID!) {
+                  updateIssue(input: { id: $issueNodeId, statusId: $statusId }) {
+                    issue {
+                      number
+                    }
+                  }
+                }
+              `, { issueNodeId, statusId: target.id });
+              core.info(`Updated issue #${issueNumber} native status to '${target.name}'.`);
+            }
+
+            if (eventName === 'issues') {
+              const allowedActions = new Set(['opened', 'labeled', 'unlabeled', 'reopened']);
+              const issue = context.payload.issue;
+              if (!issue || !allowedActions.has(action) || issue.state === 'closed') {
+                core.info(`Skipping native status sync for issues/${action} (state=${issue?.state || 'unknown'}).`);
+                return;
+              }
+
+              const labels = new Set((issue.labels || []).map((l) => (l.name || '').toLowerCase()));
+              const milestone = (issue.milestone?.title || '').toLowerCase();
+              const hasLabel = (name) => labels.has(name.toLowerCase());
+
+              let targetStatus = null;
+              if (hasLabel('blocked') || hasLabel('needs-owner')) {
+                targetStatus = 'Backlog';
+              } else if (hasLabel('needs-manual-verify')) {
+                targetStatus = 'In review';
+              } else if (
+                hasLabel('c-lock:claimed') ||
+                hasLabel('type:megaphase') ||
+                hasLabel('megaphase') ||
+                hasLabel('type:phase') ||
+                hasLabel('phase')
+              ) {
+                targetStatus = 'In progress';
+              } else if (
+                milestone === 'vnext' ||
+                hasLabel('vnext') ||
+                hasLabel('type:idea') ||
+                hasLabel('idea')
+              ) {
+                targetStatus = 'Backlog';
+              } else if (hasLabel('c-lock:open')) {
+                targetStatus = 'Todo';
+              } else if (action === 'opened' || action === 'reopened') {
+                targetStatus = 'Backlog';
+              }
+
+              if (!targetStatus) {
+                core.info(`No matching native status rule for issue #${issue.number} (${action}); leaving unchanged.`);
+                return;
+              }
+
+              await setIssueStatus(issue.node_id, issue.number, targetStatus);
+              return;
+            }
+
+            if (eventName === 'pull_request') {
+              const pr = context.payload.pull_request;
+              const allowedActions = new Set(['opened', 'ready_for_review', 'reopened']);
+              if (!pr || !allowedActions.has(action) || pr.draft) {
+                core.info(`Skipping native status sync for pull_request/${action} (draft=${pr?.draft}).`);
+                return;
+              }
+
+              const body = pr.body || '';
+              const linkRegex = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s*:?\s*#(\d+)\b/gi;
+              const issueNumbers = new Set();
+              let match;
+              while ((match = linkRegex.exec(body)) !== null) {
+                issueNumbers.add(Number(match[1]));
+              }
+
+              if (issueNumbers.size === 0) {
+                core.info(`PR #${pr.number} has no linked issue references (Closes/Fixes/Resolves/Refs #N).`);
+                return;
+              }
+
+              for (const issueNumber of issueNumbers) {
+                try {
+                  const issueRes = await github.graphql(`
+                    query($owner: String!, $repo: String!, $number: Int!) {
+                      repository(owner: $owner, name: $repo) {
+                        issue(number: $number) {
+                          id
+                          state
+                        }
+                      }
+                    }
+                  `, { owner, repo, number: issueNumber });
+
+                  const linkedIssue = issueRes?.repository?.issue;
+                  if (!linkedIssue) {
+                    core.info(`Referenced #${issueNumber} is not an issue in ${owner}/${repo}; skipping.`);
+                    continue;
+                  }
+                  if (linkedIssue.state !== 'OPEN') {
+                    core.info(`Linked issue #${issueNumber} is ${linkedIssue.state}; skipping.`);
+                    continue;
+                  }
+
+                  await setIssueStatus(linkedIssue.id, issueNumber, 'In review');
+                } catch (err) {
+                  core.info(`Could not update linked issue #${issueNumber}: ${err.message}`);
+                }
+              }
+            }
+
   sync-project-board:
     name: Sync issue/PR status to GitHub Project
     runs-on: ubuntu-latest

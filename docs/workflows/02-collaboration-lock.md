@@ -16,6 +16,17 @@ Enable two mutually exclusive lock labels on open work issues:
 
 When an AI agent claims an issue, also apply `actor:ai` so the automated reaper enforces the shorter AI TTL.
 
+### Native GitHub Issue Status Sync
+Lock label transitions automatically drive GitHub's native Issue Status lifecycle (`Backlog` → `Todo` → `In progress` → `In review` → `Done` / `Not planned` / `Duplicate`) via [`project-board-sync.yml`](../../templates/github/workflows/project-board-sync.yml) (using default `GITHUB_TOKEN`, no PAT needed):
+
+- Applying `c-lock:open` (on an unblocked active-milestone issue) moves the issue to **`Todo`**.
+- Claiming (`c-lock:open` → `c-lock:claimed`) moves the issue to **`In progress`**.
+- Opening or marking a linked non-draft PR ready for review (`Closes #N` / `Fixes #N` / `Resolves #N` / `Refs #N`), or applying `needs-manual-verify`, moves the issue to **`In review`**.
+- Applying `blocked` or `needs-owner` moves the issue back to **`Backlog`** until unblocked.
+- Releasing a lock (`c-lock:claimed` → `c-lock:open`) moves the issue back to **`Todo`**, and closing resolves it to **`Done`**, **`Not planned`**, or **`Duplicate`**.
+
+See [WF 12](12-github-projects.md) for the complete status mapping.
+
 ---
 
 ## 2. Claim Protocol & 5-Second Race Check

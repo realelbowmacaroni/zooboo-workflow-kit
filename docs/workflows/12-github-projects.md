@@ -12,7 +12,31 @@ GitHub Projects is a **read-mostly visual dashboard**—providing a Kanban board
 
 ---
 
-## Standard Status Column Mapping
+## Native GitHub Issue Status Lifecycle (Always On, Zero PAT)
+
+Before syncing any optional GitHub Projects v2 board, [`project-board-sync.yml`](../../templates/github/workflows/project-board-sync.yml) runs **`sync-native-issue-status`** using only the default `GITHUB_TOKEN` (`issues: write`, `pull-requests: read`) via GraphQL (`planningStatuses` + `updateIssue`). This keeps every issue moving through the full native lifecycle—instead of toggling only between `Backlog`, `Todo`, and `Done`:
+
+```text
+Backlog → Todo → In progress → In review → Done / Not planned / Duplicate
+```
+
+| Precedence | Source Signal (Issues / Labels / PRs) | Native Issue Status |
+| :--- | :--- | :--- |
+| 1 | Closed as completed | `Done` |
+| 1 | Closed as rejected / out-of-spec | `Not planned` |
+| 1 | Closed as duplicate | `Duplicate` |
+| 2 | Label `blocked` or `needs-owner` | `Backlog` |
+| 3 | Open non-draft PR linking the issue (`Closes #N` / `Fixes #N` / `Resolves #N` / `Refs #N`) **or** label `needs-manual-verify` | `In review` |
+| 4 | Label `c-lock:claimed` (or active `type:megaphase` / `type:phase` / `megaphase` / `phase`) | `In progress` |
+| 5 | Milestone/label `vNext` or `type:idea` (`idea`) | `Backlog` |
+| 6 | Label `c-lock:open` (in active milestone, unblocked) | `Todo` |
+| 7 | Newly opened / reopened unlabelled issue | `Backlog` |
+
+> **Graceful fallback:** If `planningStatuses` is not enabled on a repository, `sync-native-issue-status` logs an informational note and exits `0` without failing CI.
+
+---
+
+## Standard Project v2 Status Column Mapping
 
 Configure the Project's `Status` single-select field with these seven columns. When multiple signals are present on an item, apply the highest-precedence status first:
 
@@ -76,13 +100,13 @@ Inside your Project's **Workflows** menu (top-right `...` → **Workflows**), en
 
 Tier 1 requires **no PATs, no secrets, and zero GitHub Actions minutes**.
 
-### Tier 2: Optional `project-board-sync.yml` Action (Full Label & PR Sync)
+### Tier 2: `project-board-sync.yml` Action (Native Status + Optional Project Board Sync)
 
-To sync `c-lock:*`, `blocked`, `needs-owner`, `needs-manual-verify`, `vNext`, and PR `ready_for_review` transitions automatically, copy [`templates/github/workflows/project-board-sync.yml`](../../templates/github/workflows/project-board-sync.yml) to `.github/workflows/project-board-sync.yml`.
+Copy [`templates/github/workflows/project-board-sync.yml`](../../templates/github/workflows/project-board-sync.yml) to `.github/workflows/project-board-sync.yml`. It contains two independent jobs:
 
-Because GitHub's default `GITHUB_TOKEN` cannot write to GitHub Projects v2, configure two repository settings under **Settings → Secrets and variables → Actions**:
+1. **`sync-native-issue-status` (Always On, Zero PAT):** Uses the default `GITHUB_TOKEN` (`issues: write`, `pull-requests: read`) to sync native GitHub Issue Statuses (`Backlog` → `Todo` → `In progress` → `In review` → `Done` / `Not planned` / `Duplicate`) on issue label/lifecycle events and linked non-draft PRs—even when no GitHub Project is configured.
+2. **`sync-project-board` (Optional, Projects v2):** Syncs the Project's `Status` column (`Backlog`, `Ready`, `In Progress`, `In Review`, `Blocked / Needs Owner`, `Manual Verify`, `Done`). Because GitHub's default `GITHUB_TOKEN` cannot write to GitHub Projects v2, configure two repository settings under **Settings → Secrets and variables → Actions**:
+   - **Repository Variable (`Variables` tab):** `PROJECT_NUMBER` — the integer Project number (e.g., `3`).
+   - **Repository Secret (`Secrets` tab):** `PROJECT_TOKEN` — a Personal Access Token (classic with `project` scope, or fine-grained PAT with **Projects: Read and write** permission).
 
-1. **Repository Variable (`Variables` tab):** `PROJECT_NUMBER` — the integer Project number (e.g., `3`).
-2. **Repository Secret (`Secrets` tab):** `PROJECT_TOKEN` — a Personal Access Token (classic with `project` scope, or fine-grained PAT with **Projects: Read and write** permission).
-
-> **Safe-by-default CI behavior:** If `vars.PROJECT_NUMBER` or `secrets.PROJECT_TOKEN` is not yet configured, `project-board-sync.yml` prints a one-line skip message and exits `0` so it never blocks PRs or breaks CI before setup is complete.
+> **Safe-by-default CI behavior:** If `vars.PROJECT_NUMBER` or `secrets.PROJECT_TOKEN` is not yet configured, `sync-native-issue-status` still runs normally while `sync-project-board` prints a one-line skip message and exits `0` so it never blocks PRs or breaks CI before Project v2 setup is complete.
