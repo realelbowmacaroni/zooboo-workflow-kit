@@ -38,7 +38,7 @@ Map domain labels and task types to your preferred agents in **`AGENTS.md`** (ne
 | `manual-verify` / `verified:manual` | Human Gate | **Human Only** | AI may never execute or self-approve |
 ```
 
-*(Replace `<primary-model>`, `<backend-model>`, etc. with your current preferred models or agent profiles.)*
+*(Replace `<primary-model>`, `<backend-model>`, etc. with your current preferred models or agent profiles. **Priority vs. Ban:** Assigning a director to prioritize a domain like `area:frontend` does **not** restrict it from handling `area:backend` or `area:infra`—only explicit bans such as "never `area:frontend`" are hard exclusions.)*
 
 ---
 
