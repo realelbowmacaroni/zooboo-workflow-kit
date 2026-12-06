@@ -110,3 +110,14 @@ Copy [`templates/github/workflows/project-board-sync.yml`](../../templates/githu
    - **Repository Secret (`Secrets` tab):** `PROJECT_TOKEN` — a Personal Access Token (classic with `project` scope, or fine-grained PAT with **Projects: Read and write** permission).
 
 > **Safe-by-default CI behavior:** If `vars.PROJECT_NUMBER` or `secrets.PROJECT_TOKEN` is not yet configured, `sync-native-issue-status` still runs normally while `sync-project-board` prints a one-line skip message and exits `0` so it never blocks PRs or breaks CI before Project v2 setup is complete.
+
+
+---
+
+## Optional: Configurable Auto-Close on Non-Default Branches
+
+By default, GitHub only auto-closes `Closes #N` issues when a PR merges into the repository's default branch (`main`). If your tasks merge into `dev` or `staging` first, you can opt in to configurable auto-closing:
+
+1. **Repo-wide default (optional):** Set repository variable `AUTO_CLOSE_BRANCHES` (comma-separated, e.g. `dev` or `dev,staging`). When unset, auto-close stays disabled unless an issue explicitly carries a `close-on:<branch>` label.
+2. **Per-issue branch override:** Add a label like **`close-on:staging`** (e.g., staging verification tasks) or **`close-on:main`** (e.g., release/prod cutover tasks). Any issue with a `close-on:<branch>` label ignores `AUTO_CLOSE_BRANCHES` and only auto-closes when a PR containing `Closes #N` / `Fixes #N` / `Resolves #N` merges into that specific branch (`Refs #N` never auto-closes).
+3. **Reopening on bugs:** Anyone can reopen an auto-closed issue if a bug surfaces later — `project-board-sync.yml` automatically moves reopened issues back out of `Done` based on their current labels.
