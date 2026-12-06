@@ -46,6 +46,9 @@ Choose which modules apply to **everyone** working in this repository:
 - [ ] **WF 2 — Collaboration Lock (`c-lock`)** ([doc](workflows/02-collaboration-lock.md))
   - *Enable if:* Multiple people or multiple autonomous agents pick up issues concurrently.
   - *Adds:* `c-lock:open` / `c-lock:claimed` labels, 5-second race check, heartbeat comments, scheduled stale-lock unclaim.
+- [ ] **WF 5b — AI PR Gatekeeper (`ai_pr_gatekeeper`, Layer 2)** ([doc](workflows/05b-ai-pr-gatekeeper.md))
+  - *Enable if:* Running in `mode: team` and you want semantic AI diff-vs-spec PR reviews (Mode A local Director/server poll at $0 extra API cost, or Mode B cloud GitHub Action) so teammates cannot merge slop or out-of-scope features while the codeowner is away. *(OFF by default in `mode: solo`.)*
+  - *Adds:* `AI-GATEKEEPER-PROMPT.md`, structured `gh pr review` + `spec-gate: pass | hold | deny` workflow, and `dev` branch protection pairing.
 - [ ] **WF 7 — 3-Step Frontend Sandbox / Greybox** ([doc](workflows/07-frontend-workflow.md))
   - *Enable if:* The project has a user-facing UI where layout/UX should be validated before backend wiring.
   - *Adds:* Greybox → Interactive Sandbox → Wired UI progression and visual proof checks.
@@ -89,6 +92,6 @@ stack:
   hosting: ""
   package_manager: ""
 core_modules: [WF0, WF1, WF5, WF6, WF8, WF10]
-optional_repo_modules: [] # e.g. [WF2, WF7, WF9, WF11, WF12]
+optional_repo_modules: [] # e.g. [WF2, WF5b, WF7, WF9, WF11, WF12]
 optional_personal_modules: [] # e.g. [WF3-A, WF3-B, WF4]
 ```

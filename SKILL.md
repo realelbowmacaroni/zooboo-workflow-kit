@@ -24,6 +24,7 @@ Read [`docs/onboarding-questionnaire.md`](docs/onboarding-questionnaire.md) and 
 2. **Core Modules (Always On):** Confirm Workflows `00`, `01`, `05`, `06`, `08`, `10`.
 3. **Optional Per-Repo Modules:** Ask Yes/No for:
    - **WF 2:** Collaboration Lock (`c-lock`)
+   - **WF 5b:** AI PR Gatekeeper (`ai_pr_gatekeeper`, Layer 2 semantic diff-vs-spec review; recommended for `mode: team`, OFF by default in `mode: solo`)
    - **WF 7:** 3-Step Frontend Sandbox / Greybox
    - **WF 9:** Backend 3-Layer + Auth
    - **WF 11:** Dev Bootstrap Scripts
@@ -49,6 +50,7 @@ Copy and customize templates from `templates/` into the target repository:
    - Required GitHub labels (`megaphase`, `phase`, `task`, `bugfix`, `manual-verify`, `idea`, `blocked`, `needs-owner`, `spec-gate: pass`, `spec-gate: hold`, `spec-gate: deny`)
 2. **Selected Optional Repo Modules:**
    - If **WF 2** selected: add `c-lock:open` / `c-lock:claimed` labels and the scheduled stale-lock unclaim workflow.
+   - If **WF 5b (`ai_pr_gatekeeper`)** selected (recommended for `mode: team`): enable `WF 5b — AI PR Gatekeeper (Layer 2)` in `WORKFLOW-CONFIG.md`, copy `templates/docs/collaboration/AI-GATEKEEPER-PROMPT.template.md` for Mode A (local Director/server poll) or configure Mode B (cloud GitHub Action), and pair with `dev` branch protection per [`docs/workflows/05b-ai-pr-gatekeeper.md`](docs/workflows/05b-ai-pr-gatekeeper.md).
    - If **WF 7** selected: add the 3-step Frontend Sandbox/Greybox guide and PR checklist items.
    - If **WF 9** selected: add the Backend 3-layer & auth boundary template/checklist.
    - If **WF 11** selected: scaffold the dev bootstrap script(s) matching the user's stack.

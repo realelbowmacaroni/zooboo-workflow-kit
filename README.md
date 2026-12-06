@@ -33,12 +33,30 @@ Point your AI coding agent (Antigravity, Claude Code, Cursor, Codex, etc.) at [`
 4. Run the **Workflow 0 Guardrail Dry-Run** ([`docs/workflows/00-kickoff-and-dry-run.md`](docs/workflows/00-kickoff-and-dry-run.md)).
 5. **If migrating a mid-flight repo:** leave completed history frozen as read-only, create a cutover Milestone + parent `megaphase` issue, and file only your remaining open work under it.
 
+### Keeping Your Local Skill Updated
+
+Point your AI tool's skill directory at a single local clone using a symlink (macOS/Linux) or directory junction (Windows) so `git pull` propagates updates everywhere immediately:
+
+```bash
+# macOS / Linux (Gemini & Claude)
+ln -s /path/to/zooboo-workflow-kit ~/.gemini/config/skills/zooboo-workflow-kit
+ln -s /path/to/zooboo-workflow-kit ~/.claude/skills/zooboo-workflow-kit
+```
+
+```powershell
+# Windows (PowerShell — no admin required with Junction)
+New-Item -ItemType Junction -Path "$HOME\.gemini\config\skills\zooboo-workflow-kit" -Target "C:\path\to\zooboo-workflow-kit"
+New-Item -ItemType Junction -Path "$HOME\.claude\skills\zooboo-workflow-kit" -Target "C:\path\to\zooboo-workflow-kit"
+```
+
+Then update anytime with a single `git -C /path/to/zooboo-workflow-kit pull`.
+
 ---
 
 ## Quick Dev & Template Setup
 
 - **Core (Always On):** Workflows `00`, `01`, `05`, `06`, `08`, `10`.
-- **Optional Per-Repo:** Workflows `02` (`c-lock`), `07` (Frontend Sandbox/Greybox), `09` (Backend 3-Layer + Auth), `11` (Dev Bootstrap scripts), `12` (GitHub Projects Dashboard).
+- **Optional Per-Repo:** Workflows `02` (`c-lock`), `05b` (AI PR Gatekeeper — Layer 2, recommended for `mode: team`), `07` (Frontend Sandbox/Greybox), `09` (Backend 3-Layer + Auth), `11` (Dev Bootstrap scripts), `12` (GitHub Projects Dashboard).
 - **Optional Per-Person (Never Forced on Teammates):** Workflows `03` (Personal Self-Lock for multi-PC or multi-agent setups) and `04` (AI Model Delegation table).
 - **Modes:** Set `mode: solo` (single developer + AI agents) or `mode: team` (multiple humans + AI agents) in `HOW-WE-WORK.md`.
 
@@ -57,7 +75,8 @@ All ready-to-copy templates live in [`templates/`](templates/).
 | [`02-collaboration-lock.md`](docs/workflows/02-collaboration-lock.md) | Optional (Repo) | `c-lock` issue claiming, 5-second race check, heartbeats, and stale takeover |
 | [`03-self-lock.md`](docs/workflows/03-self-lock.md) | Optional (Personal) | Multi-PC (`~/.config/agent-host.json`) & same-PC (`.agent-locks/`) self-locking |
 | [`04-ai-delegation.md`](docs/workflows/04-ai-delegation.md) | Optional (Personal) | Domain labels (`area:*`) decoupled from swappable AI model routing |
-| [`05-deployment-and-pr-gate.md`](docs/workflows/05-deployment-and-pr-gate.md) | **Core** | `dev` → `staging` → `main` promotion, PR Spec Gatekeeper, and Hard-Stop matrix |
+| [`05-deployment-and-pr-gate.md`](docs/workflows/05-deployment-and-pr-gate.md) | **Core** | `dev` → `staging` → `main` promotion, Layer 1 PR Spec Gatekeeper, and Hard-Stop matrix |
+| [`05b-ai-pr-gatekeeper.md`](docs/workflows/05b-ai-pr-gatekeeper.md) | Optional (Repo) | Layer 2 semantic AI PR Gatekeeper (Mode A local poll / Mode B cloud Action; recommended for `mode: team`) |
 | [`06-version-lifecycle.md`](docs/workflows/06-version-lifecycle.md) | **Core** | 5-stage version loop, scope freeze, weekly vertical-slice gate, and deadline freeze |
 | [`07-frontend-workflow.md`](docs/workflows/07-frontend-workflow.md) | Optional (Repo) | 3-step Frontend Sandbox / Greybox UI workflow |
 | [`08-manual-verification.md`](docs/workflows/08-manual-verification.md) | **Core** | Human-only staging E2E walkthrough and `verified:manual` release gate |

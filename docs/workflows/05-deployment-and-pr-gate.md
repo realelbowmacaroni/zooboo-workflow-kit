@@ -27,11 +27,14 @@ hotfix/<id>-<slug> ────────────────────�
 
 ---
 
-## 2. PR Spec Gatekeeper
+## 2. PR Spec Gatekeeper (Layer 1 vs. Layer 2)
 
-The automated PR Spec Gatekeeper ([`.github/workflows/pr-spec-gate.yml`](../../templates/github/workflows/pr-spec-gate.yml)) protects `dev`, `staging`, and `main` without slowing down work-in-progress:
+PR governance is split into two layers:
 
-### Core Operating Rules
+- **Layer 1 — Deterministic PR Spec Gate (Core, Always On):** Automated GitHub Action ([`.github/workflows/pr-spec-gate.yml`](../../templates/github/workflows/pr-spec-gate.yml)) that validates branch naming, linked issues, and release gates on every non-draft PR.
+- **Layer 2 — Semantic AI PR Gatekeeper (Optional Per-Repo, Recommended for `mode: team`):** Optional diff-vs-spec AI review defined in [WF 5b: AI PR Gatekeeper](05b-ai-pr-gatekeeper.md) (`OFF` by default in `mode: solo`). It inspects actual diffs against the linked issue and active `spec.md` (`IN-SCOPE` vs. `DEFERRED`) to catch slop, mock leaks, or disguised new features while the codeowner is away.
+
+### Layer 1 Core Operating Rules
 1. **Runs on `ready_for_review` (and subsequent updates):** Triggers on `ready_for_review`, `synchronize`, `reopened`, and `edited`.
 2. **Skips Draft PRs:** Explicitly checks `github.event.pull_request.draft == false` so authors and agents can push WIP checkpoints freely without noisy gate failures.
 3. **Sets clear gate state (`spec-gate: pass | hold | deny`):**

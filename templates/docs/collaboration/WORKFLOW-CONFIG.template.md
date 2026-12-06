@@ -23,6 +23,7 @@ github_project_number: null   # Optional (WF 12): GitHub Project number for Kanb
 | Staging Multiplayer E2E (`manual-verify`) | `true` | Required before release tag |
 | Deadline Freeze Protocol (`T-48h/T-24h/T-2h`) | `true` | Enforced on launch/demo milestones |
 | Multi-Host Self-Lock (`LOCKS.md`) | `false` | Enable when running parallel agents across hosts |
+| WF 5b — AI PR Gatekeeper (Layer 2) | `false` | Semantic AI diff-vs-spec PR review (`false` in `solo`, `true` in `team`; Mode A local poll or Mode B cloud Action) |
 | WF 12 — GitHub Projects Dashboard | `false` | Optional Kanban + 14-week Roadmap view synced via `project-board-sync.yml` |
 
 ## AI Delegation Routing Table
