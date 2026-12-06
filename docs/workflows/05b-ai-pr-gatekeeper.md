@@ -55,7 +55,7 @@ Run the gatekeeper on a scheduled loop from the codeowner's existing Director / 
 
 ## 4. Mode B — Cloud GitHub Action (Serverless, API Key)
 
-If the codeowner does not keep a local host or scheduled Director running, run Layer 2 as a serverless GitHub Action triggered on `pull_request` (`ready_for_review`, `synchronize`, `reopened`) when `github.event.pull_request.draft == false`.
+If the codeowner does not keep a local host or scheduled Director running, run Layer 2 as a serverless GitHub Action triggered on `pull_request` (`opened`, `ready_for_review`, `synchronize`, `reopened`) when `github.event.pull_request.draft == false`.
 
 ### Minimal Setup Outline
 1. Store **`GEMINI_API_KEY`** or **`ANTHROPIC_API_KEY`** in GitHub Repository Secrets (`Settings → Secrets and variables → Actions`).

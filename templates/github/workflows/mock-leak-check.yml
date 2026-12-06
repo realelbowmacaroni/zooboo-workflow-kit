@@ -3,8 +3,10 @@ name: Mock Leak Check
 on:
   pull_request:
     types:
+      - opened
       - ready_for_review
       - synchronize
+      - reopened
 
 permissions:
   contents: read

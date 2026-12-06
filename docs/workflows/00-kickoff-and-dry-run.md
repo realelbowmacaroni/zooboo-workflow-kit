@@ -64,4 +64,5 @@ This PR introduces scope not approved in the active Milestone (`v1.0`).
 - [ ] Dry-Run #1 (valid bugfix) marked `spec-gate: pass`.
 - [ ] Dry-Run #2 (valid `exp/*`) marked `spec-gate: pass`.
 - [ ] Dry-Run #3 (out-of-spec feature) marked `spec-gate: deny` with **"What IS allowed"** guidance.
+- [ ] Each dummy PR shows `PR Spec Gate` (and `Mock Leak Check`) running right after it opens, with no extra push. If a check only appears after a second push, the workflow is missing the `opened` trigger.
 - [ ] All 3 dummy PRs closed (not merged), dummy branches deleted, and dummy issues closed as `not planned`.

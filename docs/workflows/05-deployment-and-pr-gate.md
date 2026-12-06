@@ -45,7 +45,7 @@ PR governance is split into two layers:
 - **Layer 2 — Semantic AI PR Gatekeeper (Optional Per-Repo, Recommended for `mode: team`):** Optional diff-vs-spec AI review defined in [WF 5b: AI PR Gatekeeper](05b-ai-pr-gatekeeper.md) (`OFF` by default in `mode: solo`). It inspects actual diffs against the linked issue and active `spec.md` (`IN-SCOPE` vs. `DEFERRED`) to catch slop, mock leaks, or disguised new features while the codeowner is away.
 
 ### Layer 1 Core Operating Rules
-1. **Runs on `ready_for_review` (and subsequent updates):** Triggers on `ready_for_review`, `synchronize`, `reopened`, and `edited`.
+1. **Runs on every non-draft PR, from the moment it opens:** Triggers on `opened`, `ready_for_review`, `synchronize`, `reopened`, and `edited` (the Mock Leak Check uses the same list without `edited`). Keep `opened` in the list: without it, a PR opened with a single push is never gated, and `auto-on-green` can merge it.
 2. **Skips Draft PRs:** Explicitly checks `github.event.pull_request.draft == false` so authors and agents can push WIP checkpoints freely without noisy gate failures.
 3. **Sets clear gate state (`spec-gate: pass | hold | deny`):**
    - `spec-gate: pass` — Valid branch name, linked approved issue (`Closes #N` or `Refs #N`), within Milestone scope, and release gates met (`verified:manual` for `staging → main`).
