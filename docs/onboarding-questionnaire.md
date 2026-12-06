@@ -9,7 +9,10 @@ Run this questionnaire **before** scaffolding any files into a repository. It ta
 1. **Working Mode (`mode`):**
    - `solo` — One human owner + AI coding agents
    - `team` — Multiple human contributors + AI coding agents
-2. **Repository State:**
+2. **`dev` Merge Policy (`dev_merge_policy`):**
+   - `auto-on-green` *(default for `solo`)* — AI Director may merge green `task/*` / `fix/*` PRs into `dev` (with UI-proof safeguard); `staging` and `main` remain human-only.
+   - `manual-review` *(default for `team`; opt-in for `solo`)* — Human review required before any merge into `dev` (safer for teams; slower for overnight solo batches).
+3. **Repository State:**
    - `new` — Greenfield repo starting from scratch
    - `mid-flight` — Existing repo with active code/issues (triggers Step 4 cutover)
 3. **Weekly Cutoff Day & Time:**
@@ -82,6 +85,7 @@ Fill this out after the interview and keep it at the top of your kickoff notes:
 
 ```yaml
 mode: solo # solo | team
+dev_merge_policy: auto-on-green # auto-on-green (solo default) | manual-review (team default)
 repo_state: new # new | mid-flight
 weekly_cutoff: "Friday 18:00 UTC"
 stack:

@@ -6,6 +6,7 @@ Single source of truth for this repository's SDLC settings. Update when switchin
 
 ```yaml
 mode: solo                    # solo | team
+dev_merge_policy: auto-on-green # auto-on-green (solo default) | manual-review (team default); staging/main always human-only
 active_version: v0.1          # Active milestone (spec in docs/versions/v0.1/)
 milestone_frozen: false       # true once implementation begins (zero new features)
 weekly_cutoff: "Fri 18:00 UTC" # Quorum / silent-waiver deadline for manual-verify

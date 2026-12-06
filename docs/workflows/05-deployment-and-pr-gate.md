@@ -20,10 +20,20 @@ hotfix/<id>-<slug> ────────────────────�
 
 | Branch | Purpose | Merge / Protection Rules |
 | :--- | :--- | :--- |
-| **`dev`** | Active integration branch for the current Milestone | PR required; PR Spec Gate + CI checks must pass; auto-delete head branches |
-| **`staging`** | Pre-release verification environment (**auto-deploys** on merge) | Only accepts promotion PRs from `dev` (or back-merges from `hotfix/*`); tested with real accounts/data |
-| **`main`** | Production release branch | **Admin / Codeowner-only merge**; requires a linked, closed `manual-verify` issue carrying the `verified:manual` label ([WF 8](08-manual-verification.md)) |
+| **`dev`** | Active integration branch for the current Milestone | PR required; PR Spec Gate + CI checks must pass; auto-delete head branches; merge authority governed by `dev_merge_policy` below |
+| **`staging`** | Pre-release verification environment (**auto-deploys** on merge) | **Human Owner / Co-owner merge only**; accepts promotion PRs from `dev` (or back-merges from `hotfix/*`); tested with real accounts/data |
+| **`main`** | Production release branch | **Human Admin / Codeowner-only merge**; requires a linked, closed `manual-verify` issue carrying the `verified:manual` label ([WF 8](08-manual-verification.md)) |
 | **`hotfix/*`** | Emergency P0 production fix | Branches off `main`; merges to `main` with codeowner approval, then immediately back-merges into `staging` and `dev` so fixes are never lost |
+
+### `dev` Merge Policy (`dev_merge_policy`, Configurable in `WORKFLOW-CONFIG.md`)
+
+- **`auto-on-green` (Default for `mode: solo`):** An AI Director **may** merge a `task/*` or `fix/*` PR into `dev` automatically once **all four** hold:
+  1. The PR links an approved issue in the active Milestone (`Closes #N`).
+  2. All CI checks (`typecheck`, `lint`, `tests`, builds), `pr-spec-gate`, and `mock-leak-check` are **green**.
+  3. The Director independently verified the local checks.
+  4. **UI safeguard:** If the PR touches UI/frontend, it implements an already-signed mock with Grader `ACCEPT` proof (any new/unmocked UI or layout restructure stays open for human review).
+- **`manual-review` (Default for `mode: team`; optional override in `mode: solo`):** AI agents **never** merge into `dev` — PRs stay open until a human reviewer/codeowner approves and merges (recommended whenever teammates are contributing, or if a solo owner prefers manual review on every `dev` PR).
+- **`staging` and `main` are ALWAYS human-merged**, regardless of `dev_merge_policy`.
 
 ---
 
