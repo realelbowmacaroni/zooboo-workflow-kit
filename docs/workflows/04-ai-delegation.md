@@ -40,6 +40,8 @@ Map domain labels and task types to your preferred agents in **`AGENTS.md`** (ne
 
 *(Replace `<primary-model>`, `<backend-model>`, etc. with your current preferred models or agent profiles. **Priority vs. Ban:** Assigning a director to prioritize a domain like `area:frontend` does **not** restrict it from handling `area:backend` or `area:infra`—only explicit bans such as "never `area:frontend`" are hard exclusions.)*
 
+**Routing needs single-area tasks.** Routing works only on single-area tasks: split a mixed-area task before routing. Otherwise an explicit ban strands it, and a preference (for example "prefer `<backend-model>` for backend") can't be honored.
+
 ---
 
 ## 3. Secondary Agents Require Primary Director Review

@@ -23,7 +23,7 @@ body:
     id: area
     attributes:
       label: Area
-      description: Primary area of the codebase this task touches.
+      description: Exactly one. Split mixed backend/frontend work into sibling tasks.
       options:
         - backend
         - frontend
@@ -58,12 +58,21 @@ body:
       placeholder: |
         **Spec reference:** `docs/specs/...`
 
-        **Done when:**
+        **Done when:** (copy the tasklist sub-items verbatim, do not summarize)
         - [ ] Behavior 1 implemented and covered by tests
         - [ ] Real API/storage wired (no mocks in production paths)
         - [ ] CI green on PR
     validations:
       required: true
+
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of Scope (handled by other issues)
+      description: Items from the same spec/tasklist line that other issues own, as `item → #id`.
+      placeholder: "Frontend form → #43"
+    validations:
+      required: false
 
   - type: textarea
     id: shared-files

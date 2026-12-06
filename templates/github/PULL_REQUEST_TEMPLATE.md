@@ -1,6 +1,6 @@
 ## Linked Issue
 
-<!-- Required for task, bugfix, plan-task, and hotfix PRs. Use Closes #123 or Refs #123. -->
+<!-- Required for task, bugfix, plan-task, and hotfix PRs. Use Closes #123 or Refs #123. Use `Closes #N` only when this PR meets every done-when box of #N; otherwise `Refs #N`, and list what's left. -->
 Closes #
 
 ## PR Type

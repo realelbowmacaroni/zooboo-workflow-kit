@@ -9,6 +9,10 @@ Read this file before making any edits or running commands in this repository.
 3. **Local Dev Bootstrap:** [`docs/dev/local-dev-ai.md`](./docs/dev/local-dev-ai.md) — exact non-interactive commands to boot, seed, test, and reset the stack. Never guess setup commands.
 4. **Environment Limits:** [`docs/dev/ENV-LIMITS.md`](./docs/dev/ENV-LIMITS.md) — staging vs production resource limits before building heavy features.
 
+## Issue Readiness Before Claiming
+
+Before claiming an issue, check it is ready: one `area:*` label, verbatim done-when criteria, and out-of-scope items listed. If it isn't ready, comment what's missing and don't start.
+
 ## AI Delegation Routing Table
 
 | Task Type | Default Executor | Notes |

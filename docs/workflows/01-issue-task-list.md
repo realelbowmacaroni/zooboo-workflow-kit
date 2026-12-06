@@ -104,3 +104,14 @@ Before a `task` or `bugfix` is ready for pickup by a human or AI agent:
 - [ ] Clear acceptance criteria (testable outcomes, not vague wishes).
 - [ ] Shared-file touchpoints isolated or assigned to a dedicated integration task.
 - [ ] `blocked` label applied **only** if a hard prerequisite `#<id>` is still open.
+- [ ] **Exactly one `area:*` label per `task`/`bugfix`.** A spec or tasklist item that spans areas is split into sibling tasks (for example a backend API task, then a frontend task marked `blocked` by it), and the parent `phase` lists both.
+- [ ] **Acceptance criteria are copied verbatim from the spec or tasklist line, not summarized.** Every sub-item goes to exactly one issue, or is listed under "Out of scope → handled by #id".
+- [ ] Issues created through the API/CLI by agents still fill every task-template section.
+
+### Coverage Check (when splitting a phase)
+
+Before any task under a phase is claimed, every tasklist line or sub-item must map to an issue. A sub-item with no issue is a gap: create the issue or list it as out of scope on the task that owns the rest of the line.
+
+### Builder Readiness Refusal
+
+A builder (human or AI) whose issue fails this checklist comments what is missing and does not start or claim it.
