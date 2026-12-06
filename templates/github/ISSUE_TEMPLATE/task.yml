@@ -1,0 +1,77 @@
+name: Version Task
+description: A planned, bounded implementation task belonging to an active Phase.
+title: "[Task] <Concise action-oriented title>"
+labels:
+  - "type:task"
+  - "c-lock:open"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Claim Protocol:** Before starting work, assign yourself, swap `c-lock:open` -> `c-lock:claimed`, and open a branch named `task/<issue-number>-<slug>` from the base branch.
+
+  - type: input
+    id: parent-phase
+    attributes:
+      label: Parent Phase Issue
+      description: Reference the parent `type:phase` issue (e.g. `#12`).
+      placeholder: "#12"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Primary area of the codebase this task touches.
+      options:
+        - backend
+        - frontend
+        - infra
+        - docs
+    validations:
+      required: true
+
+  - type: input
+    id: base-branch
+    attributes:
+      label: Base Branch
+      description: Target branch to cut from and merge back into (default `dev`).
+      value: "dev"
+    validations:
+      required: true
+
+  - type: input
+    id: prerequisites
+    attributes:
+      label: Prerequisites / Blocked By
+      description: List blocking issue numbers or write `None`.
+      placeholder: "None (or Blocked by #14, #15)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: spec-and-done
+    attributes:
+      label: Spec Section & Done-When Criteria
+      description: Link the relevant spec section and list clear, testable acceptance criteria.
+      placeholder: |
+        **Spec reference:** `docs/specs/...`
+
+        **Done when:**
+        - [ ] Behavior 1 implemented and covered by tests
+        - [ ] Real API/storage wired (no mocks in production paths)
+        - [ ] CI green on PR
+    validations:
+      required: true
+
+  - type: textarea
+    id: shared-files
+    attributes:
+      label: Shared Files Touched
+      description: List any high-contention or shared files (schemas, routes, lockfiles, shared types) to prevent merge clashes with parallel tasks.
+      placeholder: |
+        - `src/types/api.ts`
+        - `package.json`
+    validations:
+      required: false

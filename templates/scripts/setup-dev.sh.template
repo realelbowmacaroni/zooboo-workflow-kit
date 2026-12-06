@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-command non-interactive local dev bootstrap (WF 11)
+# Usage: ./setup-dev.sh [--non-interactive] [--seed] [--infra-only] [--reset] [--dry-run]
+
+NON_INTERACTIVE=false
+SEED=false
+INFRA_ONLY=false
+RESET=false
+DRY_RUN=false
+
+for arg in "$@"; do
+  case "$arg" in
+    --non-interactive) NON_INTERACTIVE=true ;;
+    --seed)            SEED=true ;;
+    --infra-only)      INFRA_ONLY=true ;;
+    --reset)           RESET=true ;;
+    --dry-run)         DRY_RUN=true ;;
+    -h|--help)
+      echo "Usage: $0 [--non-interactive] [--seed] [--infra-only] [--reset] [--dry-run]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown flag: $arg" >&2
+      echo "STATUS=FAILED REASON=UNKNOWN_FLAG"
+      exit 2
+      ;;
+  esac
+done
+
+run_cmd() {
+  if [ "$DRY_RUN" = true ]; then
+    echo "[dry-run] $*"
+  else
+    "$@"
+  fi
+}
+
+fail() {
+  echo "ERROR: $1" >&2
+  echo "STATUS=FAILED REASON=${2:-BOOTSTRAP_ERROR}"
+  exit 1
+}
+
+echo "==> Checking prerequisites (non-interactive=$NON_INTERACTIVE, dry-run=$DRY_RUN)"
+command -v docker >/dev/null 2>&1 || fail "docker is required" "MISSING_DOCKER"
+
+# 1. Ensure .env exists from .env.example (zero third-party keys required locally)
+if [ ! -f ".env" ] && [ -f ".env.example" ]; then
+  echo "==> Creating .env from .env.example"
+  run_cmd cp .env.example .env
+fi
+
+# 2. Optional full reset
+if [ "$RESET" = true ]; then
+  echo "==> Resetting local containers and volumes"
+  if [ -f "docker-compose.yml" ] || [ -f "compose.yml" ]; then
+    run_cmd docker compose down -v --remove-orphans
+  fi
+fi
+
+# 3. Start backing infrastructure
+if [ -f "docker-compose.yml" ] || [ -f "compose.yml" ]; then
+  echo "==> Starting backing infrastructure"
+  run_cmd docker compose up -d
+fi
+
+# 4. Install dependencies & run migrations (unless --infra-only)
+if [ "$INFRA_ONLY" = false ]; then
+  echo "==> Installing dependencies"
+  # Replace with your repo's package manager & migration commands:
+  # run_cmd npm ci
+  # run_cmd npm run db:migrate
+  :
+fi
+
+# 5. Optional deterministic seed data
+if [ "$SEED" = true ] && [ "$INFRA_ONLY" = false ]; then
+  echo "==> Seeding local database"
+  # Replace with your repo's seed command:
+  # run_cmd npm run db:seed
+  :
+fi
+
+if [ "$DRY_RUN" = true ]; then
+  echo "STATUS=DRY_RUN_OK"
+else
+  echo "STATUS=READY"
+fi

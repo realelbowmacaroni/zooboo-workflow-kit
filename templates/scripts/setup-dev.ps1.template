@@ -1,0 +1,87 @@
+<#
+.SYNOPSIS
+    One-command non-interactive local dev bootstrap (WF 11).
+.EXAMPLE
+    .\scripts\setup-dev.ps1 -NonInteractive -Seed
+#>
+[CmdletBinding()]
+param(
+    [switch]$NonInteractive,
+    [switch]$Seed,
+    [switch]$InfraOnly,
+    [switch]$Reset,
+    [switch]$DryRun
+)
+
+$ErrorActionPreference = "Stop"
+
+function Invoke-Step {
+    param(
+        [string]$Description,
+        [scriptblock]$Action
+    )
+    Write-Host "==> $Description"
+    if ($DryRun) {
+        Write-Host "[dry-run] $($Action.ToString().Trim())"
+    } else {
+        & $Action
+        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+            Write-Error "Step failed: $Description (exit $LASTEXITCODE)"
+            Write-Output "STATUS=FAILED REASON=STEP_FAILED"
+            exit 1
+        }
+    }
+}
+
+Write-Host "==> Checking prerequisites (NonInteractive=$NonInteractive, DryRun=$DryRun)"
+if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+    Write-Error "docker is required but was not found on PATH."
+    Write-Output "STATUS=FAILED REASON=MISSING_DOCKER"
+    exit 1
+}
+
+# 1. Ensure .env exists from .env.example (zero third-party keys required locally)
+if (-not (Test-Path ".env") -and (Test-Path ".env.example")) {
+    Invoke-Step "Creating .env from .env.example" {
+        Copy-Item ".env.example" ".env"
+    }
+}
+
+$hasCompose = (Test-Path "docker-compose.yml") -or (Test-Path "compose.yml")
+
+# 2. Optional full reset
+if ($Reset -and $hasCompose) {
+    Invoke-Step "Resetting local containers and volumes" {
+        docker compose down -v --remove-orphans
+    }
+}
+
+# 3. Start backing infrastructure
+if ($hasCompose) {
+    Invoke-Step "Starting backing infrastructure" {
+        docker compose up -d
+    }
+}
+
+# 4. Install dependencies & run migrations (unless -InfraOnly)
+if (-not $InfraOnly) {
+    Invoke-Step "Installing dependencies & running migrations" {
+        # Replace with your repo's package manager & migration commands:
+        # npm ci
+        # npm run db:migrate
+    }
+}
+
+# 5. Optional deterministic seed data
+if ($Seed -and -not $InfraOnly) {
+    Invoke-Step "Seeding local database" {
+        # Replace with your repo's seed command:
+        # npm run db:seed
+    }
+}
+
+if ($DryRun) {
+    Write-Output "STATUS=DRY_RUN_OK"
+} else {
+    Write-Output "STATUS=READY"
+}

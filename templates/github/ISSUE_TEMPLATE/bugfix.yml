@@ -1,0 +1,56 @@
+name: Bugfix / Adjustment
+description: Report and track a bugfix or hardening adjustment outside the initial version tasklist.
+title: "[Fix] <Short description of defect or adjustment>"
+labels:
+  - "type:bugfix"
+  - "c-lock:open"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for **defects, regressions, or hardening adjustments** to existing flows.
+        Do **not** use this form to smuggle in new features — file those as `type:idea` (`vNext`) instead.
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps & Raw Evidence
+      description: Provide exact steps to reproduce along with raw logs, stack traces, or screenshots.
+      placeholder: |
+        1. Navigate to ...
+        2. Trigger ...
+        3. Observe ...
+
+        **Raw log / screenshot:**
+        ```
+        <paste raw error output here>
+        ```
+    validations:
+      required: true
+
+  - type: textarea
+    id: not-a-feature
+    attributes:
+      label: Why This Is a Fix / Hardening (Not a New Feature)
+      description: Explain how this restores intended spec behavior, fixes a defect, or hardens an existing flow without expanding version scope.
+      placeholder: "Restores expected error handling specified in..."
+    validations:
+      required: true
+
+  - type: input
+    id: affected-flow
+    attributes:
+      label: Affected Existing Flow
+      description: Name the existing user flow, endpoint, or module impacted.
+      placeholder: "Auth token refresh / Checkout submission"
+    validations:
+      required: true
+
+  - type: input
+    id: base-branch
+    attributes:
+      label: Base Branch
+      description: Target branch for the fix PR (default `dev`; use `main` only for urgent `hotfix/*` issues).
+      value: "dev"
+    validations:
+      required: true

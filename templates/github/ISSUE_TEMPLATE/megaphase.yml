@@ -1,0 +1,62 @@
+name: Version Megaphase Tracker
+description: Track a full release version megaphase, its in-scope phases, deferred items, and weekly cadence.
+title: "[vX.Y] Megaphase: <Release Theme>"
+labels:
+  - "type:megaphase"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to define and track a **Version Megaphase**. Lock the scope before opening Phase and Task sub-issues.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Milestone
+      description: Semantic version or milestone identifier (e.g. `v1.2.0`).
+      placeholder: "v1.2.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: in-scope
+    attributes:
+      label: In-Scope Summary
+      description: High-level deliverables committed for this version. Keep tightly bounded.
+      placeholder: |
+        - Goal 1: ...
+        - Goal 2: ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: deferred
+    attributes:
+      label: Explicitly Deferred to vNext
+      description: Features, ideas, or refactors intentionally excluded from this version to prevent scope creep.
+      placeholder: |
+        - Deferred item 1 (Refs #<idea-issue>)
+        - Deferred item 2
+    validations:
+      required: true
+
+  - type: textarea
+    id: phases
+    attributes:
+      label: Phase Sub-Issues
+      description: Checklist of child `type:phase` issues in execution order.
+      placeholder: |
+        - [ ] Phase 1: #
+        - [ ] Phase 2: #
+        - [ ] Phase 3: #
+    validations:
+      required: true
+
+  - type: input
+    id: cadence
+    attributes:
+      label: Target Weekly Cadence & Release Window
+      description: Target checkpoint schedule and expected staging/release dates.
+      placeholder: "Weekly Friday staging cut; target release YYYY-MM-DD"
+    validations:
+      required: true

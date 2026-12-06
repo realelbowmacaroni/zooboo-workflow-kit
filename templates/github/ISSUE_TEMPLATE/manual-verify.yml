@@ -1,0 +1,69 @@
+name: Manual Verification (WF 8)
+description: Human-in-the-loop manual verification gate required before promoting staging to main.
+title: "[Verify] <Version> Staging Manual Verification"
+labels:
+  - "type:manual-verify"
+  - "needs-manual-verify"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **GATE POLICY — READ BEFORE SIGNING OFF**
+        > - Bare `"approved"`, `"LGTM"`, or AI-generated summaries are **REJECTED** and will not pass the release gate.
+        > - Verifiers must walk through the live staging environment themselves and record **verbatim human observations**.
+        > - Only a designated **codeowner** may apply the `verified:manual` label once quorum is met.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version / Milestone
+      description: Release version being verified (e.g. `v1.2.0`).
+      placeholder: "v1.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: env-sha
+    attributes:
+      label: Environment & Commit SHA
+      description: Staging URL/environment name and exact commit SHA deployed.
+      placeholder: "Staging (https://staging.example.com) @ <commit-sha>"
+    validations:
+      required: true
+
+  - type: textarea
+    id: flows
+    attributes:
+      label: Flows to Walk Through
+      description: Explicit checklist of end-to-end user flows and edge cases to test manually on staging.
+      placeholder: |
+        - [ ] Flow 1: ...
+        - [ ] Flow 2: ...
+        - [ ] Regression check: ...
+    validations:
+      required: true
+
+  - type: input
+    id: quorum
+    attributes:
+      label: Quorum Rule
+      description: Number and roles of human verifiers required before `verified:manual` may be applied.
+      placeholder: "At least 1 codeowner + 1 reviewer (or 2 team members)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: verbatim-notes
+    attributes:
+      label: Verbatim Human Notes & HITL AI Disclosure
+      description: Record raw, first-person test notes, screenshots, and any issues observed. Explicitly disclose if any AI tool assisted with test prep or note formatting.
+      placeholder: |
+        **Verifier:** @handle
+        **Observed behavior (verbatim):**
+        - ...
+
+        **HITL AI Disclosure:**
+        - [ ] No AI used during verification
+        - [ ] AI assisted with checklist/formatting only; all flows were executed and inspected directly by a human
+    validations:
+      required: true

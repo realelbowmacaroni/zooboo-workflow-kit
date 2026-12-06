@@ -1,0 +1,38 @@
+name: Next-Version Idea
+description: Capture an out-of-scope idea or future enhancement for vNext without polluting active version tasks.
+title: "[Idea] <Short idea summary>"
+labels:
+  - "type:idea"
+  - "vNext"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form whenever a new idea surfaces mid-version. Parking it here keeps the current Version Megaphase focused and preserves the idea for the next planning cycle.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Opportunity
+      description: What problem does this solve, or what opportunity does it unlock?
+      placeholder: "Currently users have to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Rough Proposal
+      description: High-level sketch of the proposed approach (no full spec needed yet).
+      placeholder: "We could..."
+    validations:
+      required: true
+
+  - type: input
+    id: context
+    attributes:
+      label: Originating Context (Optional)
+      description: Link any active issue or PR where this idea came up.
+      placeholder: "Discovered during #42"
+    validations:
+      required: false

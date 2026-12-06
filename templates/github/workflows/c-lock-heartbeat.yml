@@ -1,0 +1,207 @@
+name: C-Lock Heartbeat & Stale Lock Reaper
+
+on:
+  schedule:
+    # Run every 60 minutes
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: read
+  contents: read
+
+jobs:
+  reap-stale-locks:
+    name: Check claimed issue locks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scan c-lock:claimed issues and release stale locks
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const now = Date.now();
+            const AI_TTL_MS = 90 * 60 * 1000;        // 90 minutes for actor:ai
+            const HUMAN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours default for human
+
+            const claimedIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: "open",
+              labels: "c-lock:claimed",
+              per_page: 100,
+            });
+
+            // Exclude pull requests returned by the issues API
+            const issues = claimedIssues.filter((item) => !item.pull_request);
+            if (issues.length === 0) {
+              core.info("No open issues with label c-lock:claimed.");
+              return;
+            }
+
+            // Fetch open PRs once so we can match commits referencing #<issue>
+            const openPRs = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: "open",
+              per_page: 100,
+            });
+
+            const heartbeatRegex = /<!--\s*lock-heartbeat:\s*([^\s>]+)\s*-->/i;
+
+            for (const issue of issues) {
+              const labelNames = issue.labels.map((l) =>
+                typeof l === "string" ? l : l.name
+              );
+              const isAI = labelNames.includes("actor:ai");
+              const ttlMs = isAI ? AI_TTL_MS : HUMAN_TTL_MS;
+              const ttlLabel = isAI ? "90 minutes (actor:ai)" : "24 hours (human)";
+
+              let lastActivityMs = 0;
+              let lastActivitySource = "issue creation";
+
+              const consider = (tsMs, source) => {
+                if (Number.isFinite(tsMs) && tsMs > lastActivityMs) {
+                  lastActivityMs = tsMs;
+                  lastActivitySource = source;
+                }
+              };
+
+              consider(Date.parse(issue.created_at), "issue creation");
+
+              // Check when c-lock:claimed was last applied as a baseline
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                owner,
+                repo,
+                issue_number: issue.number,
+                per_page: 100,
+              });
+              for (const ev of events) {
+                if (ev.event === "labeled" && ev.label && ev.label.name === "c-lock:claimed") {
+                  consider(Date.parse(ev.created_at), "c-lock:claimed label applied");
+                }
+              }
+
+              // (a) Check latest comment and any <!-- lock-heartbeat: ISO --> markers
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: issue.number,
+                per_page: 100,
+              });
+              for (const comment of comments) {
+                const body = comment.body || "";
+                // Ignore previous automated takeover notices from this workflow
+                if (body.includes("<!-- c-lock-stale-release -->")) {
+                  continue;
+                }
+                consider(Date.parse(comment.updated_at || comment.created_at), `issue comment #${comment.id}`);
+                const match = body.match(heartbeatRegex);
+                if (match) {
+                  const parsed = Date.parse(match[1]);
+                  if (Number.isFinite(parsed)) {
+                    consider(parsed, `lock-heartbeat marker in comment #${comment.id}`);
+                  }
+                }
+              }
+
+              // (b) Check latest commit on any open PR referencing #<issue>
+              const issueRefRegex = new RegExp(`(^|[^\\w])#${issue.number}(?!\\d)`);
+              const relatedPRs = openPRs.filter((pr) => {
+                const haystack = `${pr.title || ""}\n${pr.body || ""}\n${pr.head.ref || ""}`;
+                return issueRefRegex.test(haystack);
+              });
+
+              for (const pr of relatedPRs) {
+                try {
+                  const { data: commits } = await github.rest.pulls.listCommits({
+                    owner,
+                    repo,
+                    pull_number: pr.number,
+                    per_page: 100,
+                  });
+                  if (commits.length > 0) {
+                    const latest = commits[commits.length - 1];
+                    const commitDate =
+                      (latest.commit.committer && latest.commit.committer.date) ||
+                      (latest.commit.author && latest.commit.author.date);
+                    consider(Date.parse(commitDate), `PR #${pr.number} commit ${latest.sha.slice(0, 7)}`);
+                  } else {
+                    consider(Date.parse(pr.updated_at), `PR #${pr.number} update`);
+                  }
+                } catch (err) {
+                  core.warning(`Failed to inspect commits for PR #${pr.number}: ${err.message}`);
+                }
+              }
+
+              const elapsedMs = now - lastActivityMs;
+              const elapsedMinutes = Math.floor(elapsedMs / 60000);
+              core.info(
+                `Issue #${issue.number}: last activity ${elapsedMinutes}m ago (${lastActivitySource}); TTL=${ttlLabel}`
+              );
+
+              if (elapsedMs < ttlMs) {
+                continue;
+              }
+
+              const previousAssignees = (issue.assignees || []).map((a) => a.login);
+              const branchHintLines =
+                relatedPRs.length > 0
+                  ? relatedPRs
+                      .map((pr) => `- PR #${pr.number} (\`${pr.head.ref}\`)`)
+                      .join("\n")
+                  : "- Check remote branches matching `task/" + issue.number + "-*` or `fix/" + issue.number + "-*`";
+
+              const notice = [
+                "<!-- c-lock-stale-release -->",
+                "### Stale Lock Released (`c-lock:claimed` -> `c-lock:open`)",
+                "",
+                `No heartbeat comment or PR commit activity was detected for **${elapsedMinutes} minutes** (TTL: **${ttlLabel}**; last activity: ${lastActivitySource}).`,
+                "",
+                previousAssignees.length > 0
+                  ? `Unassigned: ${previousAssignees.map((u) => "@" + u).join(", ")}.`
+                  : "No assignees were set.",
+                "",
+                "**Takeover instructions for the next claimant:**",
+                "1. **Inspect and continue from any existing branch/PR first** before starting from scratch:",
+                branchHintLines,
+                "2. Assign yourself, swap `c-lock:open` -> `c-lock:claimed`, and post a brief pickup note (or `<!-- lock-heartbeat: YYYY-MM-DDTHH:MM:SSZ -->`).",
+              ].join("\n");
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: notice,
+              });
+
+              if (previousAssignees.length > 0) {
+                await github.rest.issues.removeAssignees({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  assignees: previousAssignees,
+                });
+              }
+
+              try {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: issue.number,
+                  name: "c-lock:claimed",
+                });
+              } catch (err) {
+                core.warning(`Could not remove c-lock:claimed on #${issue.number}: ${err.message}`);
+              }
+
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: ["c-lock:open"],
+              });
+
+              core.info(`Released stale lock on issue #${issue.number}.`);
+            }

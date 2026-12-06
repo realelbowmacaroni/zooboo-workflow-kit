@@ -1,0 +1,84 @@
+name: Mock Leak Check
+
+on:
+  pull_request:
+    types:
+      - ready_for_review
+      - synchronize
+
+permissions:
+  contents: read
+
+jobs:
+  mock-leak-check:
+    name: Scan production app sources for sandbox imports and mock markers
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan non-sandbox app directories
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SCAN_DIRS=()
+          for dir in apps src frontend; do
+            if [ -d "$dir" ]; then
+              SCAN_DIRS+=("$dir")
+            fi
+          done
+
+          if [ "${#SCAN_DIRS[@]}" -eq 0 ]; then
+            echo "No apps/, src/, or frontend/ directories found; skipping mock leak scan."
+            exit 0
+          fi
+
+          echo "Scanning production source directories: ${SCAN_DIRS[*]}"
+
+          # Patterns that must never appear in production app code:
+          # 1. Imports or requires referencing a sandbox/ directory or @sandbox alias
+          # 2. Leftover mock-only or design-rationale markers
+          FORBIDDEN_PATTERNS=(
+            "from[[:space:]]+['\"][^'\"]*sandbox/"
+            "require\\([[:space:]]*['\"][^'\"]*sandbox/"
+            "import[[:space:]]+['\"][^'\"]*sandbox/"
+            "import\\([[:space:]]*['\"][^'\"]*sandbox/"
+            "@sandbox/"
+            "MOCK_ONLY_DO_NOT_SHIP"
+            "design-rationale-fab"
+            "DESIGN_RATIONALE_ONLY"
+            "SANDBOX_MOCK_ONLY"
+          )
+
+          COMBINED_REGEX="$(IFS='|'; echo "${FORBIDDEN_PATTERNS[*]}")"
+
+          set +e
+          MATCHES=$(grep -rnE \
+            --exclude-dir=sandbox \
+            --exclude-dir=node_modules \
+            --exclude-dir=dist \
+            --exclude-dir=build \
+            --exclude-dir=.next \
+            --exclude-dir=coverage \
+            --exclude-dir=.git \
+            "$COMBINED_REGEX" \
+            "${SCAN_DIRS[@]}")
+          GREP_STATUS=$?
+          set -e
+
+          if [ "$GREP_STATUS" -eq 0 ] && [ -n "$MATCHES" ]; then
+            echo "::error::Mock or sandbox leak detected in production source directories!"
+            echo ""
+            echo "Matches found:"
+            echo "$MATCHES"
+            echo ""
+            echo "Remove sandbox/ imports and mock-only markers before merging."
+            exit 1
+          elif [ "$GREP_STATUS" -gt 1 ]; then
+            echo "::error::grep failed with exit code $GREP_STATUS"
+            exit "$GREP_STATUS"
+          fi
+
+          echo "No sandbox imports or mock-only markers found in production source directories."

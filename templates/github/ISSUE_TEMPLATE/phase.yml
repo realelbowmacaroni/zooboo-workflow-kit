@@ -1,0 +1,57 @@
+name: Phase Tracker
+description: Track a logical phase within a Version Megaphase and its child tasks.
+title: "[Phase N] <Phase Name>"
+labels:
+  - "type:phase"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to group related tasks under a **Parent Megaphase**.
+
+  - type: input
+    id: parent-megaphase
+    attributes:
+      label: Parent Megaphase Issue
+      description: Reference the parent `type:megaphase` issue (e.g. `#10`).
+      placeholder: "#10"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Track / Area
+      description: Primary engineering track for this phase.
+      options:
+        - backend
+        - frontend
+        - fullstack
+        - infra
+        - docs
+    validations:
+      required: true
+
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done-When Criteria
+      description: Objective, verifiable conditions required to close this phase.
+      placeholder: |
+        - All child tasks merged to `dev` with green CI
+        - End-to-end flow verified against real backend
+        - Docs and migration notes updated
+    validations:
+      required: true
+
+  - type: textarea
+    id: sub-tasks
+    attributes:
+      label: Sub-Tasks
+      description: Checklist of child `type:task` issues belonging to this phase.
+      placeholder: |
+        - [ ] #
+        - [ ] #
+        - [ ] #
+    validations:
+      required: true
