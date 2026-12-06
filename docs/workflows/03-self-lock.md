@@ -18,23 +18,25 @@ On each machine you personally use, create a small local config file **outside**
 
 ```json
 {
-  "host": "host-a"
+  "host": "gooboo"
 }
 ```
 
-Use short, readable, non-sensitive slugs across your machines—for example:
-- `host-a` (primary workstation)
-- `host-b` (laptop)
-- `server-1` (remote dev box)
+Use opaque, goofy, script-safe slugs (lowercase alphanumeric + hyphens) that reveal **nothing** about your hardware or role — **never** use role-revealing names like `main-agent`, `laptop-agent`, `server-agent`, or `server-1`:
+- `gooboo`
+- `boogoo`
+- `zooboo77x`
+
+*(Keep which codename maps to which physical machine strictly in your private local `~/.config/agent-host.json` — never document the hardware mapping in a public repo.)*
 
 ### How It Works
 1. Before claiming an issue under [WF 2 (`c-lock`)](02-collaboration-lock.md), your agent reads `~/.config/agent-host.json` to get its local `host` slug.
 2. It stamps that slug into the GitHub claim comment:
    ```text
-   c-lock: @yourhandle | host: host-a | branch: task/42-add-login | started: 2026-01-15 10:00 UTC
+   c-lock: @yourhandle | host: gooboo | branch: task/42-add-login | started: 2026-01-15 10:00 UTC
    <!-- lock-heartbeat: 2026-01-15T10:00:00Z -->
    ```
-3. When an agent on `host-b` scans open issues, it sees `host: host-a` on issue `#42` and knows not to touch it unless the lock has gone stale per WF 2.
+3. When an agent on `boogoo` scans open issues, it sees `host: gooboo` on issue `#42` and knows not to touch it unless the lock has gone stale per WF 2.
 4. If `~/.config/agent-host.json` does not exist on a teammate's machine, agents simply omit the host check and fall back to standard `c-lock` (or no self-lock at all).
 
 ---
@@ -56,7 +58,7 @@ When you launch multiple concurrent AI agents on the **same machine** (e.g., two
 ```json
 {
   "issue": 42,
-  "host": "host-a",
+  "host": "gooboo",
   "agentId": "worker-1",
   "pid": 18432,
   "branch": "task/42-add-login",
@@ -76,7 +78,7 @@ fs.mkdirSync(lockDir, { recursive: true });
 const lockPath = path.join(lockDir, `issue-${issueNumber}.lock.json`);
 const payload = JSON.stringify({
   issue: issueNumber,
-  host: "host-a",
+  host: "gooboo",
   agentId: process.env.AGENT_ID || "local-agent",
   pid: process.pid,
   acquiredAt: new Date().toISOString(),
