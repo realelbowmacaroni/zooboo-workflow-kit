@@ -26,15 +26,18 @@ Use short, script-safe slugs (lowercase alphanumeric + hyphens). **Come up with 
 
 *(Keep which opaque codename maps to which physical machine strictly in your private local `~/.config/agent-host.json`.)*
 
-### How It Works
-1. Before claiming an issue under [WF 2 (`c-lock`)](02-collaboration-lock.md), your agent reads `~/.config/agent-host.json` to get its local `host` slug.
-2. It stamps that slug into the GitHub claim comment:
-   ```text
-   c-lock: @yourhandle | host: gooboo | branch: task/42-add-login | started: 2026-01-15 10:00 UTC
-   <!-- lock-heartbeat: 2026-01-15T10:00:00Z -->
-   ```
+### How It Works (Mandatory Host Resolution)
+1. **MUST read `~/.config/agent-host.json` before claiming:** Before posting any `c-lock:` comment or writing `.agent-locks/`, run the exact shell lookup:
+   - **PowerShell:** `(Get-Content "$HOME\.config\agent-host.json" -Raw | ConvertFrom-Json).host`
+   - **Bash / zsh:** `jq -r '.host' ~/.config/agent-host.json`
+2. **NEVER invent or guess a `host:` value** (e.g., never fabricate `claude-a`, `gemini-1`, `host-a`, `local`, or `main-pc`). `host:` identifies the **physical machine** from `~/.config/agent-host.json` — NOT the AI model name (model/session goes in the optional `agent` field of `.agent-locks/issue-<n>.lock.json`).
+   - If `~/.config/agent-host.json` exists, you **must** stamp its exact `host` string verbatim into the claim comment:
+     ```text
+     c-lock: @yourhandle | host: gooboo | branch: task/42-add-login | started: 2026-01-15 10:00 UTC
+     <!-- lock-heartbeat: 2026-01-15T10:00:00Z -->
+     ```
+   - If `~/.config/agent-host.json` does **not** exist on a teammate's machine, omit `host:` completely and fall back to standard `c-lock` (never make up a placeholder).
 3. When an agent on `boogoo` scans open issues, it sees `host: gooboo` on issue `#42` and knows not to touch it unless the lock has gone stale per WF 2.
-4. If `~/.config/agent-host.json` does not exist on a teammate's machine, agents simply omit the host check and fall back to standard `c-lock` (or no self-lock at all).
 
 ---
 

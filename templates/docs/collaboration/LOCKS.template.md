@@ -4,10 +4,10 @@ Lightweight locking prevents two humans or AI agents from editing the same issue
 
 ## `c-lock` (Comment Lock — Standard)
 
-Before starting work on any issue, post a single comment on the issue:
+Before starting work on any issue, **read `~/.config/agent-host.json` first** (`(Get-Content "$HOME\.config\agent-host.json" -Raw | ConvertFrom-Json).host` on PowerShell, or `jq -r '.host' ~/.config/agent-host.json` on Bash) and post a single comment on the issue using that **exact** `host` string (**NEVER** invent a host alias like `claude-a`, `gemini-1`, or `host-a`; omit `host:` if the file does not exist):
 
 ```text
-c-lock: @<handle> | host: <opaque-codename> | branch: <branch-name> | started: <YYYY-MM-DD HH:MM UTC>
+c-lock: @<handle> | host: <exact-host-from-agent-host.json> | branch: <branch-name> | started: <YYYY-MM-DD HH:MM UTC>
 ```
 
 - **Releasing a lock:** Closing the PR/issue releases the lock automatically. If you pause or hand off, post:
